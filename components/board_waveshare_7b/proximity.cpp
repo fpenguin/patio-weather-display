@@ -51,6 +51,12 @@ board_range_t board_7b_poll_range(uint16_t *mm, bool long_range) {
         if (!sensor.io_failed) {
             last_frame = now;
             *mm = (uint16_t(frame[10]) << 8) | frame[11];
+            static int64_t next_range_log;
+            if (now >= next_range_log) {
+                next_range_log = now + 3000000;
+                ESP_LOGI("proximity", "Range status=%u distance=%u mm long_range=%u",
+                    unsigned((frame[0] >> 3) & 15), unsigned(*mm), unsigned(long_range));
+            }
             // ST raw device status 11 = Range Complete. Weak/no echo must never wake.
             return ((frame[0] >> 3) & 15) == 11 && *mm > 0 && *mm < 8190
                 ? BOARD_RANGE_VALID : BOARD_RANGE_NO_ECHO;

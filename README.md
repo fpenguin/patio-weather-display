@@ -4,7 +4,7 @@ Dedicated native ESP-IDF/LVGL firmware for the **Waveshare ESP32-S3-Touch-LCD-7B
 
 The firmware is not a screenshot or browser shell. The dashboard, chart, icons, settings, keyboards, candidate lists, and warning banners are LVGL 8 objects drawn by the ESP32-S3.
 
-[Download firmware v1.0.31](https://github.com/fpenguin/patio-weather-display/releases/tag/v1.0.31) · [Release notes](RELEASE_NOTES.md) · [International QA](docs/international-qa.md)
+[Download firmware v1.0.32](https://github.com/fpenguin/patio-weather-display/releases/tag/v1.0.32) · [Release notes](RELEASE_NOTES.md) · [International QA](docs/international-qa.md)
 
 ![Rainy-day dashboard with hourly precipitation and a clothing recommendation](screenshots/dashboard/rain.png)
 
@@ -28,6 +28,8 @@ The repository is public for inspection and release distribution. No license has
 ## Proximity wake and screen timeout
 
 The dashboard turns off after the selected idle time even without a sensor. Tap anywhere to restore normal reading brightness, even during scheduled dimming; the first tap only wakes the screen. An optional VL53L0X on the 7B I²C port wakes the dashboard at the distance you set under **Settings → Display & units → Wake distance** (30–200 cm in 10 cm steps; default 100 cm). Set **Settings → Display & units → Auto-turn off** (default: 1 minute). [Wiring, setup and a walk-up test](docs/proximity-setup.md).
+
+Version 1.0.32 corrects communication timing with the board's backlight controller. The LCD backlight switches fully off while touch and the presence sensor stay powered. The rear POWER, CHARGE and DONE LEDs have no software control; see [rear indicator LEDs](docs/proximity-setup.md#rear-indicator-leds).
 
 Coordinates already confirmed on the device can be previewed offline. For a new location the worker waits for Wi-Fi and clock readiness and retries a temporary place-name or time-zone connection failure once.
 
@@ -455,7 +457,7 @@ After flashing, run this concrete device checklist:
 7. Confirm stale weather, stale AQHI, alert-feed failure with an active cached alert, AQHI 10+, and missing/null fields.
 8. Compare provider timestamps and chart intervals against the Data & about screen and the raw API response.
 
-See the [1.0.31 build report](BUILD_REPORT.md) for release tests and hardware coverage, [dashboard QA](design-qa.md) for the hourly alerts, holiday and warning screens, and the [wake troubleshooting guide](docs/proximity-setup.md#distinguishing-a-timeout-from-a-restart) for an intermittent black screen.
+See the [1.0.32 build report](BUILD_REPORT.md) for release tests and hardware coverage, [dashboard QA](design-qa.md) for the hourly alerts, holiday and warning screens, and the [wake troubleshooting guide](docs/proximity-setup.md#distinguishing-a-timeout-from-a-restart) for an intermittent black screen.
 
 ## Attribution and licenses
 

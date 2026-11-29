@@ -1843,6 +1843,7 @@ void display_power_task(void*) {
     auto& policy = s_runtime->proximity;
     policy.last_activity = esp_timer_get_time()/1000;
     unsigned last_sample = 0, frame = 0;
+    std::int64_t next_power_diagnostics = 0;
     int led_applied = s_applied_brightness.load();
     ESP_LOGI(kTag, "Touch wake ready; timeout=%u seconds", s_power_config.load() >> 16);
     for (;;) {
@@ -1854,6 +1855,7 @@ void display_power_task(void*) {
         last_sample = sample;
         const bool touch = events & (kTouchEdge | kContact);
         const bool was_dark = policy.dark;
+        const bool was_armed = policy.armed;
         const bool dashboard = s_dashboard_visible.load();
         policy.update(now, cfg >> 16, dashboard, touch, range);
         const uint8_t normal = cfg & 255, scheduled = (cfg >> 8) & 255;
@@ -1862,6 +1864,14 @@ void display_power_task(void*) {
         const unsigned visual = led ? (led - desired) * 255U / led : (256U | LV_OPA_COVER);
         if (touch && was_dark)
             ESP_LOGI(kTag, "Wake input: %s", events & kTouchEdge ? "GT911 interrupt" : "GT911 contact");
+        if (was_dark && !policy.dark && !touch)
+            ESP_LOGI(kTag, "Wake input: proximity distance=%d mm", s_range_mm.load());
+        if (policy.dark && (now >= next_power_diagnostics || was_armed != policy.armed)) {
+            next_power_diagnostics = now + 5000;
+            ESP_LOGI(kTag, "Idle presence: sample=%u distance=%d mm armed=%u near=%u clear=%u",
+                sample & 7U, s_range_mm.load(), unsigned(policy.armed), policy.hits, policy.clear_count);
+            board_7b_log_backlight();
+        }
         if (!desired && (frame & 511U) != visual) arm_wake(2);
         // Publish the overlay and switch the LEDs independently. In particular,
         // a delayed UI refresh cannot postpone the physical shutoff or wake.

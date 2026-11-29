@@ -54,13 +54,13 @@ def main() -> None:
     if json.loads((build / "config/sdkconfig.json").read_text()).get("PATIO_FIXTURE_MODE"):
         parser.error("release builds must use live providers")
     suites = ElementTree.parse(args.ctest_report).getroot()
-    expected_suites = {"weather_core", "persistence", "clock", "cache", "wifi_policy", "providers", "ui"}
+    expected_suites = {"weather_core", "persistence", "clock", "cache", "wifi_policy", "expander", "providers", "ui"}
     cases = suites.findall("testcase")
     if ({c.get("name") for c in cases} != expected_suites or len(cases) != len(expected_suites)
         or any(c.get("status") != "run" or any(c.find(x) is not None for x in ("failure","error","skipped"))
                for c in cases)
         or any(int(suites.get(k, 0)) for k in ("failures","errors","disabled","skipped"))):
-        parser.error("all seven production host suites must pass")
+        parser.error("all eight production host suites must pass")
     core = re.search(r"^(\d+)/(\d+) tests passed$", (args.host_build / "Testing/Temporary/LastTest.log").read_text(), re.M)
     stack = re.search(r"^(\d+) project frames; maximum (\d+) B; limit (\d+) B; 0 violations$",
                       args.stack_report.read_text(), re.M)
@@ -68,6 +68,21 @@ def main() -> None:
         parser.error("missing passing core or stack check")
 
     flash_args = shlex.split((build / "flash_args").read_text())
+    flash = json.loads((build / "flasher_args.json").read_text())
+    # A public image is assembled only from build products, never device NVS,
+    # keys, source caches or flash backups. Reject extra flash inputs before
+    # creating a merged image, even if the build metadata names them.
+    public_offsets = {
+        "bootloader/bootloader.bin": 0x0,
+        "patio_weather_display.bin": 0x30000,
+        "partition_table/partition-table.bin": 0x8000,
+        "ota_data_initial.bin": 0x11000,
+    }
+    offsets = {flash_args[i + 1]: int(arg, 16) for i, arg in enumerate(flash_args)
+               if arg.startswith("0x")}
+    if (offsets != public_offsets or
+        {name: int(offset, 16) for offset, name in flash["flash_files"].items()} != public_offsets):
+        parser.error("release flash inputs must contain only the four public build products")
     merged = build / "patio-weather-display-merged.bin"
     subprocess.run(
         [sys.executable, "-m", "esptool", "--chip", "esp32s3", "merge_bin",
@@ -91,7 +106,6 @@ def main() -> None:
     application = (firmware / "patio_weather_display.bin").read_bytes()
     if application[48:80].split(b"\0", 1)[0].decode() != args.version:
         parser.error("application descriptor does not match release version")
-    flash = json.loads((build / "flasher_args.json").read_text())
     settings = flash["flash_settings"]
     ota_sizes = [int(row.split(",")[4].strip(), 0) for row in (root / "partitions.csv").read_text().splitlines()
                  if row.lstrip().startswith("ota_")]

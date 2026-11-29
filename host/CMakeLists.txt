@@ -72,6 +72,12 @@ target_link_libraries(wifi_policy_tests PRIVATE weather_core_host)
 target_compile_options(wifi_policy_tests PRIVATE -UNDEBUG -Wall -Wextra -Wpedantic)
 add_test(NAME wifi_policy COMMAND wifi_policy_tests)
 
+add_executable(expander_tests tests/test_expander.cpp)
+target_include_directories(expander_tests PRIVATE shims)
+set_property(TARGET expander_tests PROPERTY CXX_STANDARD 20)
+target_compile_options(expander_tests PRIVATE -UNDEBUG -Wall -Wextra)
+add_test(NAME expander COMMAND expander_tests)
+
 # The provider parser uses the same cJSON source bundled by the pinned ESP-IDF.
 # Host builds stay usable without IDF, but enabling this path adds the live-
 # schema fixture suite as a second CTest target.

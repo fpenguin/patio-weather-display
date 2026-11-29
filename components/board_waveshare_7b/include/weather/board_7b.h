@@ -53,6 +53,7 @@ board_range_t board_7b_poll_range(uint16_t *mm, bool long_range);
 /** Log internal-RAM and PSRAM free/largest-block values for stability checks. */
 void board_7b_log_memory(void);
 void board_7b_log_frame_samples(void);
+void board_7b_log_backlight(void);
 
 #ifdef __cplusplus
 }

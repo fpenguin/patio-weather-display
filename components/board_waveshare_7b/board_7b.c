@@ -28,6 +28,11 @@ static bool s_initialized;
 static bool s_backlight_on;
 static esp_lcd_panel_handle_t s_panel;
 
+void board_7b_log_backlight(void)
+{
+    if (s_initialized) board_7b_expander_log_enable();
+}
+
 void board_7b_log_frame_samples(void)
 {
     void *buffers[3];

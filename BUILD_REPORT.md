@@ -1,5 +1,17 @@
 # Build and test report
 
+## 1.0.32 public release — November 29, 2026
+
+The live-provider ESP32-S3 application is 2,105,152 bytes, leaving 2,941,120 bytes (58%) free in each OTA slot. The ESP-IDF 5.5.2 build passed image checksum and SHA-256 validation. All eight host suites passed, including 41 core cases and the new expander-driver regression suite. Compiler stack reports cover 317 project frames: maximum 2,672 bytes, with no 4,096-byte limit violations.
+
+The controller driver now uses 100 kHz transfers, leaves 10 ms between writes, and explicitly restores the output latch at startup. Diagnostics read only the vendor-documented input register. Trial reads of writable registers on the test unit disturbed output and PWM state; those reads were removed from the tested and released code. The host suite covers deferred command handling, safe input reads, repeated backlight cycles and a failed write.
+
+Development build **1.0.32-backlight-dev3** was installed on a Waveshare 7B. Two consecutive close-range presence wakes changed the backlight-enable readback from 0 to 1, and subsequent idle shutoff returned it to 0 while LCD reset and bias remained high. The tester confirmed both sensor wakes and a completely dark front panel while idle. Detection of a person at 1–2 m has not been validated. The sensor's 8190 mm no-return result remains excluded from wake activity.
+
+All six loadable segments in the final 1.0.32 image match the tested development image byte for byte, apart from the application descriptor's version, compilation timestamps and ELF fingerprint. The final versioned image was not separately flashed. During development updates, only the active application at `0x30000` was written; NVS, NVS keys, OTA selection and the partition table remained byte-for-byte identical.
+
+The public package contains freshly built firmware, documentation, notices and simulator previews. Release packaging accepts only the four documented flash inputs; saved NVS, keys and source caches are excluded. Private device backups and diagnostic logs stay in ignored local storage. The public location preset remains Seoul City Hall. The rear POWER, CHARGE and DONE indicators are not software-controlled; see [the hardware limitation](docs/proximity-setup.md#rear-indicator-leds).
+
 ## 1.0.31 public release — November 15, 2026
 
 The live-provider ESP32-S3 application is 2,104,496 bytes, leaving 2,941,776 bytes (58%) free in each OTA slot. The ESP-IDF 5.5.2 release build passed the image checksum and SHA-256 validation checks. The compiler checked 316 project stack frames; the largest was 2,672 bytes against a 4,096-byte limit.

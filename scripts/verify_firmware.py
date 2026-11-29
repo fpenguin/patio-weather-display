@@ -18,6 +18,12 @@ for name, expected in hashes.items():
 
 args = shlex.split((directory / "flash_args").read_text())
 offsets = {args[i + 1]: int(arg, 16) for i, arg in enumerate(args) if arg.startswith("0x")}
+assert offsets == {
+    "bootloader/bootloader.bin": 0x0,
+    "patio_weather_display.bin": 0x30000,
+    "partition_table/partition-table.bin": 0x8000,
+    "ota_data_initial.bin": 0x11000,
+}, "public firmware must not include device settings, keys, caches or flash backups"
 assert offsets == {name: int(offset, 16) for name, offset in manifest["flash"]["offsets"].items()}
 generated = json.loads((directory / "flasher_args.json").read_text())
 assert offsets == {name: int(offset, 16) for offset, name in generated["flash_files"].items()}

@@ -10,6 +10,18 @@ Without a sensor, choose **Settings → Display & units → Auto-turn off**, tap
 
 Above 100 cm the firmware uses the [Pololu long-range profile](https://github.com/pololu/vl53l0x-arduino/blob/1.3.1/examples/Single/Single.ino). The selected distance is a threshold for valid returns; lighting, reflections and the target affect the distance that can actually be measured.
 
+## Rear indicator LEDs
+
+The screen timeout controls the LCD backlight. On the 7B schematic, the red
+POWER LED is connected to the always-on 3.3 V supply through R106. CHARGE and
+DONE are driven by the CS8501 charging circuit through R31. None has an ESP32
+or I/O-expander control connection, so firmware cannot switch these indicators
+off during screen sleep while keeping the processor and presence sensor powered.
+An opaque, electrically insulating cover over the LEDs can block their light;
+switching them with the screen would require a hardware modification. LEDs on
+an added sensor module depend on that module's own circuit.
+See the [Waveshare 7B schematic](https://files.waveshare.com/wiki/ESP32-S3-Touch-LCD-7B/ESP32-S3-Touch-LCD-7B-Schematic.pdf).
+
 ## Distinguishing a timeout from a restart
 
 In **Settings → Debug mode → System**, note the uptime, return to the dashboard and let it time out. Tap once, then check uptime again. If it kept increasing, the ESP32 did not reboot during that interval. If it restarted, version 1.0.29 also shows the last restart reason. “Brownout” or “Power glitch” points to the power supply; “Power on” alone cannot identify which connection changed. These are the [ESP32-S3 reset reasons](https://docs.espressif.com/projects/esp-idf/en/v5.5.2/esp32s3/api-reference/system/misc_system_api.html#reset-reason).

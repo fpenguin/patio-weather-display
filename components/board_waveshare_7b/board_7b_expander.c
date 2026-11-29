@@ -9,6 +9,8 @@
 
 #include "esp_check.h"
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 #define BOARD_7B_EXPANDER_ADDRESS 0x24
 #define BOARD_7B_EXPANDER_REG_MODE 0x02
@@ -26,8 +28,22 @@ static esp_err_t write_register(uint8_t reg, uint8_t value)
     ESP_RETURN_ON_FALSE(s_device != NULL, ESP_ERR_INVALID_STATE, TAG,
                         "expander is not initialized");
     const uint8_t bytes[] = {reg, value};
-    return i2c_master_transmit(s_device, bytes, sizeof(bytes),
-                               BOARD_7B_EXPANDER_TIMEOUT_MS);
+    esp_err_t err = i2c_master_transmit(s_device, bytes, sizeof(bytes),
+                                      BOARD_7B_EXPANDER_TIMEOUT_MS);
+    // This is a firmware-based controller. An ACK alone does not establish
+    // that it has applied the command before the next register transaction.
+    vTaskDelay(pdMS_TO_TICKS(10));
+    return err;
+}
+
+static esp_err_t read_register(uint8_t reg, uint8_t *value)
+{
+    // Only the documented input register is read. On the connected controller,
+    // selecting writable registers for diagnostics also changed their values.
+    ESP_RETURN_ON_FALSE(reg == BOARD_7B_EXPANDER_REG_INPUT, ESP_ERR_INVALID_ARG,
+                        TAG, "register is not a documented input");
+    return i2c_master_transmit_receive(s_device, &reg, 1, value, 1,
+                                      BOARD_7B_EXPANDER_TIMEOUT_MS);
 }
 
 esp_err_t board_7b_expander_init(i2c_master_bus_handle_t bus)
@@ -38,7 +54,7 @@ esp_err_t board_7b_expander_init(i2c_master_bus_handle_t bus)
         const i2c_device_config_t config = {
             .dev_addr_length = I2C_ADDR_BIT_LEN_7,
             .device_address = BOARD_7B_EXPANDER_ADDRESS,
-            .scl_speed_hz = 400000,
+            .scl_speed_hz = 100000,
             .scl_wait_us = 0,
             .flags = {
                 .disable_ack_check = 0,
@@ -49,7 +65,9 @@ esp_err_t board_7b_expander_init(i2c_master_bus_handle_t bus)
     }
 
     s_output = 0xff;
-    return write_register(BOARD_7B_EXPANDER_REG_MODE, 0xff);
+    ESP_RETURN_ON_ERROR(write_register(BOARD_7B_EXPANDER_REG_MODE, 0xff), TAG,
+                        "I/O direction initialization failed");
+    return write_register(BOARD_7B_EXPANDER_REG_OUTPUT, s_output);
 }
 
 esp_err_t board_7b_expander_output(uint8_t pin, bool high)
@@ -75,11 +93,10 @@ esp_err_t board_7b_expander_output(uint8_t pin, bool high)
 void board_7b_expander_log_enable(void)
 {
     uint8_t pins = 0;
-    const uint8_t reg = BOARD_7B_EXPANDER_REG_INPUT;
-    esp_err_t err = i2c_master_transmit_receive(s_device, &reg, 1, &pins, 1, BOARD_7B_EXPANDER_TIMEOUT_MS);
-    if (err == ESP_OK) ESP_LOGI(TAG, "Backlight pin readback EN=%u RESET=%u VDD=%u",
-        (pins >> BOARD_7B_EXIO_BACKLIGHT_ENABLE) & 1U, (pins >> BOARD_7B_EXIO_LCD_RESET) & 1U,
-        (pins >> BOARD_7B_EXIO_LCD_VDD_ENABLE) & 1U);
+    esp_err_t err = read_register(BOARD_7B_EXPANDER_REG_INPUT, &pins);
+    if (err == ESP_OK) ESP_LOGI(TAG, "Backlight pins requested=0x%02x actual=0x%02x EN=%u RESET=%u VDD=%u",
+        s_output, pins, (pins >> BOARD_7B_EXIO_BACKLIGHT_ENABLE) & 1U,
+        (pins >> BOARD_7B_EXIO_LCD_RESET) & 1U, (pins >> BOARD_7B_EXIO_LCD_VDD_ENABLE) & 1U);
     else ESP_LOGW(TAG, "Backlight readback unavailable: %s", esp_err_to_name(err));
 }
 

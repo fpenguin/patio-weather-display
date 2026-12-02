@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cstdio>
@@ -203,7 +204,10 @@ int main() {
     assert(label(lv_scr_act(), "High water near shore."));
     patio::ui::update_dashboard(ui, model);
     check_rain_labels(4);
-    auto light = [] { unsigned long long l=0; for(auto c:frame) l+=lv_color_brightness(c); return l; };
+    // Compare the steady header when checking brightness restoration; the
+    // timeline fill deliberately changes between frames now.
+    auto light = [] { unsigned long long l=0; for(unsigned i=0;i<1024*160;++i)
+        l+=lv_color_brightness(frame[i]); return l; };
     lv_refr_now(nullptr); auto reading=light(); assert(reading>0);
     patio::ui::present_display_shade(175, false);
     assert(light()>0 && light()<reading/2);
@@ -296,7 +300,7 @@ int main() {
         lv_refr_now(nullptr);
         const auto c=lv_color_to32(frame[y*1024+x]);
         lv_color32_t out{}; out.full=c;
-        return out.ch.green>180 && out.ch.blue>180 && out.ch.red<60;
+        return out.ch.green>=60 && out.ch.blue>=72 && out.ch.red<40;
     };
     assert(marker_at(369,tick_y-27));
     noon.minute = 59;
@@ -308,6 +312,40 @@ int main() {
     assert(label(lv_scr_act(), "Noon")==noon_tick && noon_tick->coords.y1 == tick_y);
     assert(label(lv_scr_act(), "3 PM")->coords.y1 == tick_y && marker_at(517,tick_y-27) && !marker_at(369,tick_y-27));
     assert(!label(lv_scr_act(), "NOW") && !label(lv_scr_act(), "DEVELOPMENT FIXTURE"));
+    // Sample both ends of the cycle. Only the interior should change.
+    auto advance = [](unsigned ms) {
+        lv_tick_inc(ms);
+        lv_timer_handler();
+        lv_refr_now(nullptr);
+    };
+    advance(4000 - lv_tick_get() % 4000);
+    // The rail ends flush with the right edge of the three-pixel Midnight tick.
+    const int rail_row = (tick_y - 12) * 1024;
+    assert(frame[rail_row + 963].full != frame[rail_row + 1000].full);
+    for (int x = 964; x < 992; ++x)
+        assert(frame[rail_row + x].full == frame[rail_row + 1000].full);
+    const auto centre = (tick_y - 27) * 1024 + 517;
+    const auto dim = lv_color_brightness(frame[centre]);
+    assert(dim < 60); // Deep teal at the low point of the pulse.
+    std::array<lv_color_t, 41 * 4> edge{};
+    // The first four rows contain the outer edge and the white top rim.
+    for (int row = 0; row < 4; ++row)
+        std::copy_n(&frame[(tick_y - 36 + row) * 1024 + 497], 41, &edge[row * 41]);
+    advance(2000);
+    assert(lv_color_brightness(frame[centre]) > dim + 55);
+    for (int row = 0; row < 4; ++row)
+        assert(std::memcmp(&frame[(tick_y - 36 + row) * 1024 + 497],
+                           &edge[row * 41], 41 * sizeof(lv_color_t)) == 0);
+    advance(2000);
+    assert(lv_color_brightness(frame[centre]) == dim);
+    assert(noon_tick->coords.y1 == tick_y);
+    patio::ui::present_display_shade(LV_OPA_COVER,true);
+    const std::vector<lv_color_t> sleeping_frame(frame.begin(),frame.end());
+    lv_tick_inc(500);
+    lv_timer_handler();
+    lv_refr_now(nullptr);
+    assert(std::memcmp(frame.data(),sleeping_frame.data(),sizeof(frame)) == 0);
+    patio::ui::present_display_shade(LV_OPA_TRANSP,false);
     auto tomorrow = model.local_now;
     ++tomorrow.day; tomorrow.hour = 0; tomorrow.minute = 0;
     patio::ui::minute_tick(ui, model.now_utc + 86400, tomorrow);

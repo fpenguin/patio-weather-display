@@ -1,5 +1,11 @@
 # Build and test report
 
+## 1.0.33 public release — December 1, 2026
+
+All eight host suites passed. The UI tests sample the darkest and brightest phases of the four-second pulse, check the fixed outline, and verify the endpoint at Midnight. A framebuffer capture from a Waveshare 7B confirmed that the extra rail pixels were gone. The tester observed steady motion at the reduced redraw rate before the final fill colour adjustment.
+
+The darker-fill development build was installed on hardware and its checksum verified. All six loadable segments of the separately built 1.0.33 release match that installation apart from the application descriptor’s version, timestamps and ELF fingerprint.
+
 ## 1.0.32 public release — November 29, 2026
 
 The live-provider ESP32-S3 application is 2,105,152 bytes, leaving 2,941,120 bytes (58%) free in each OTA slot. The ESP-IDF 5.5.2 build passed image checksum and SHA-256 validation. All eight host suites passed, including 41 core cases and the new expander-driver regression suite. Compiler stack reports cover 317 project frames: maximum 2,672 bytes, with no 4,096-byte limit violations.

@@ -1,11 +1,11 @@
 {
   "project": "patio_weather_display",
-  "version": "1.0.32",
-  "build_time": "2026-11-29T20:33:39+09:00",
+  "version": "1.0.33",
+  "build_time": "2026-12-02T14:14:15+09:00",
   "target": "esp32s3",
   "board": "Waveshare ESP32-S3-Touch-LCD-7B documented baseline",
   "physical_board_revision_verified": false,
-  "hardware_validation": "Development build 1.0.32-backlight-dev3 confirmed two close-range presence wakes and a fully dark idle panel on a Waveshare 7B. All six final-release loadable segments match that build except version, timestamps and ELF fingerprint. The final 1.0.32 image was not separately flashed; person detection at 1-2 m remains unverified.",
+  "hardware_validation": "The darker-fill development build was installed on a Waveshare 7B. Release code payloads matched the installed build apart from application descriptor metadata.",
   "toolchain": {
     "esp_idf": "v5.5.2",
     "esp_idf_commit": "30aaf64524299d3bde422ca9a2848090d1bc5d0f",
@@ -34,24 +34,24 @@
     "merged_image_offset": "0x0"
   },
   "application": {
-    "bytes": 2105152,
+    "bytes": 2105360,
     "ota_slot_bytes": 5046272,
-    "ota_free_bytes": 2941120,
+    "ota_free_bytes": 2940912,
     "ota_free_percent_reported": 58,
-    "embedded_validation_sha256": "598b26d9724b1f5b402979a910f274321fddb9e96c83a531eeb640378cd25c97",
-    "debug_elf_sha256": "8aa523ce0865c747e75cda04686533f19a60930428998f089a47333a042943b5"
+    "embedded_validation_sha256": "a406192b90f12c0ec756c06015935d21d0612081a100a95d2c5edb79489b0618",
+    "debug_elf_sha256": "4177473ad5a44ae625606acfec91cae4be201b45bdc953807064de84f9e50814"
   },
   "artifacts": {
-    "bootloader/bootloader.bin": "c0adcf995f08faa996c75a939bf256f5d83dafb4b006951ddf63a8079c273a1d",
+    "bootloader/bootloader.bin": "23053533654c824acbb3588963c26e59372e830778fc31225e38592c3c15cc5c",
     "ota_data_initial.bin": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f",
     "partition_table/partition-table.bin": "426f637bb6d0ca8682d784ac0ef4e545325a36e91e10554336f1d2bc576c7a5b",
-    "patio-weather-display-merged.bin": "1480000675301188381e803228f8794635acc5d807c463ef6b06f448fd3be5a9",
-    "patio_weather_display.bin": "d31cf1ede046d1b56b1a83a64e3d281fa615e0132108eb08fd885b353109c93d"
+    "patio-weather-display-merged.bin": "f173303366d7db4b7125ffcc6e7de3ac2b4e4a8f64636bc6ba383ef1370ca8da",
+    "patio_weather_display.bin": "1b5942ca1a6db7f9e881ed692dc01497be8fd6b7cf206c9641e7e1fc36647800"
   },
   "verification": {
     "host_suites_passed": 8,
     "core_cases_passed": 41,
-    "project_stack_frames_checked": 317,
+    "project_stack_frames_checked": 319,
     "project_stack_frame_limit_bytes": 4096,
     "maximum_compiled_project_frame_bytes": 2672,
     "physical_board_tested": false

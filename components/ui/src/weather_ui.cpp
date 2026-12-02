@@ -959,7 +959,8 @@ void make_chart(WeatherUi* ui, const DaySummary& day, bool holiday)
         }
     }
     const auto sun=lv_color_hex(0xFAC33B);
-    make_line(root,32,base-2,960,4,c_primary());
+    constexpr int rail_left = 32;
+    make_line(root,rail_left,base-2,kPlotRight + 2 - rail_left,4,c_primary());
     auto daylight=[&](int start,int end){
         const int x=axis_x(start),w=axis_x(end)-x;
         if(w>0) make_gradient_box(root,x,base-2,w,4,lv_color_hex(0xE5AF44),sun,0,LV_GRAD_DIR_HOR);
@@ -1141,6 +1142,11 @@ void refresh_clock_labels(WeatherUi * ui)
 
 void draw_now_marker(lv_event_t* event)
 {
+    // Pulse the opaque fill between teal and cyan against a fixed white rim.
+    const int angle = (lv_tick_get() % 4000U) * 360U / 4000U;
+    const int pulse = LV_TRIGO_SIN_MAX - lv_trigo_cos(angle);
+    const auto blend = static_cast<uint8_t>(255 * pulse / (2 * LV_TRIGO_SIN_MAX));
+    const auto fill = lv_color_mix(lv_color_hex(0x18E5F1), lv_color_hex(0x06404F), blend);
     lv_area_t a;
     lv_obj_get_coords(lv_event_get_target(event), &a);
     auto triangle=[&](int inset, lv_color_t color, lv_opa_t opacity) {
@@ -1154,7 +1160,7 @@ void draw_now_marker(lv_event_t* event)
     triangle(0,lv_color_hex(0x09DCEC),LV_OPA_20);
     triangle(2,lv_color_hex(0x09DCEC),LV_OPA_40);
     triangle(5,lv_color_white(),LV_OPA_COVER);
-    triangle(9,lv_color_hex(0x04D8EC),LV_OPA_COVER);
+    triangle(9,fill,LV_OPA_COVER);
 }
 
 void refresh_now_overlay(WeatherUi* ui)
@@ -1166,6 +1172,16 @@ void refresh_now_overlay(WeatherUi* ui)
         lv_obj_clear_flag(ui->now_layer,LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_size(ui->now_layer,41,33);
         lv_obj_add_event_cb(ui->now_layer,draw_now_marker,LV_EVENT_DRAW_MAIN,nullptr);
+        // Each partial refresh copies the rest of the RGB framebuffer on the 7B.
+        auto* pulse = lv_timer_create([](lv_timer_t* timer) {
+            auto* marker = static_cast<lv_obj_t*>(timer->user_data);
+            if(lv_obj_is_visible(marker) &&
+               lv_obj_get_style_bg_opa(lv_layer_top(),LV_PART_MAIN) != LV_OPA_COVER)
+                lv_obj_invalidate(marker);
+        },250,ui->now_layer);
+        if(pulse) lv_obj_add_event_cb(ui->now_layer,[](lv_event_t* event) {
+            lv_timer_del(static_cast<lv_timer_t*>(lv_event_get_user_data(event)));
+        },LV_EVENT_DELETE,pulse);
     }
     const auto& now=ui->dashboard.local_now;
     const int minute=now.hour*60+now.minute;

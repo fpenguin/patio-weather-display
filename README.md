@@ -4,7 +4,7 @@ Dedicated native ESP-IDF/LVGL firmware for the **Waveshare ESP32-S3-Touch-LCD-7B
 
 The firmware is not a screenshot or browser shell. The dashboard, chart, icons, settings, keyboards, candidate lists, and warning banners are LVGL 8 objects drawn by the ESP32-S3.
 
-[Download firmware v1.0.32](https://github.com/fpenguin/patio-weather-display/releases/tag/v1.0.32) · [Release notes](RELEASE_NOTES.md) · [International QA](docs/international-qa.md)
+[Download firmware v1.0.33](https://github.com/fpenguin/patio-weather-display/releases/tag/v1.0.33) · [Release notes](RELEASE_NOTES.md) · [International QA](docs/international-qa.md)
 
 ![Rainy-day dashboard with hourly precipitation and a clothing recommendation](screenshots/dashboard/rain.png)
 
@@ -13,7 +13,7 @@ The repository is public for inspection and release distribution. No license has
 ## What is implemented
 
 - Local date and clock, outside temperature, feels-like, today’s high/low, and regional air quality. One bottom banner recommends what to wear or shows a higher-priority warning.
-- One 6 AM–midnight timeline: hourly ticks, labels every three hours, daylight in gold, and a cyan current-time marker. Rain (mm), snow (cm) and high UV readings sit above the line. Below it, tappable weather symbols mark the hours to watch for wind, heavy rain or snow, UV, thunderstorms, hail, ice, heat or cold. Quiet days leave more room for the chart.
+- One 6 AM–midnight timeline: hourly ticks, labels every three hours, daylight in gold, and a current-time triangle that pulses from deep teal to bright cyan every four seconds. Rain (mm), snow (cm) and high UV readings sit above the line. Below it, tappable weather symbols mark the hours to watch for wind, heavy rain or snow, UV, thunderstorms, hail, ice, heat or cold. Quiet days leave more room for the chart.
 - Open-Meteo current, hourly and daily weather. Each liquid bar is `rain + showers` for `[T-3600,T)`. Snow depth added during that hour is plotted separately, never converted to rain or multiplied by probability. Bars use stable scale steps (3/6/12/24/48/96 in the displayed unit); capped bars retain their amount label. Sunrise, sunset and the full-day high/low come from the daily forecast for the configured location and local date.
 - ECCC Canadian AQHI with explicit nearest-community selection and source observation time. AQHI 10+ is preserved. High AQHI alone is described as poor air quality, not wildfire smoke.
 - ECCC official alerts filtered with a geographic point intersection. Alert type, timing, IDs, impact, and feed-failure/cached-alert state are retained independently of weather and AQHI.
@@ -457,7 +457,7 @@ After flashing, run this concrete device checklist:
 7. Confirm stale weather, stale AQHI, alert-feed failure with an active cached alert, AQHI 10+, and missing/null fields.
 8. Compare provider timestamps and chart intervals against the Data & about screen and the raw API response.
 
-See the [1.0.32 build report](BUILD_REPORT.md) for release tests and hardware coverage, [dashboard QA](design-qa.md) for the hourly alerts, holiday and warning screens, and the [wake troubleshooting guide](docs/proximity-setup.md#distinguishing-a-timeout-from-a-restart) for an intermittent black screen.
+See the [1.0.33 build report](BUILD_REPORT.md) for release tests and hardware coverage, [dashboard QA](design-qa.md) for the hourly alerts, holiday and warning screens, and the [wake troubleshooting guide](docs/proximity-setup.md#distinguishing-a-timeout-from-a-restart) for an intermittent black screen.
 
 ## Attribution and licenses
 

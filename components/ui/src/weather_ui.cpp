@@ -52,6 +52,7 @@ enum class ScreenKind : std::uint8_t {
     Location,
     Wifi,
     DataDetails,
+    AirDetails,
     Debug,
     AlertDetails,
     ForecastDetails,
@@ -59,6 +60,7 @@ enum class ScreenKind : std::uint8_t {
 
 enum class ActionKind : std::uint8_t {
     HomeSettings,
+    HomeAirDetails,
     SettingsDone,
     SettingsCancel,
     SettingsLocation,
@@ -216,18 +218,6 @@ const char * alert_type_text(AlertType type)
         case AlertType::Statement: return "Statement";
     }
     return "Alert";
-}
-
-const char * aqhi_category_text(AqhiCategory category)
-{
-    switch(category) {
-        case AqhiCategory::Low: return "Low";
-        case AqhiCategory::Moderate: return "Moderate";
-        case AqhiCategory::High: return "High";
-        case AqhiCategory::VeryHigh: return "Very High";
-        case AqhiCategory::Unknown: break;
-    }
-    return "Unknown";
 }
 
 const char * weekday_name(int weekday)
@@ -578,71 +568,109 @@ void temperature_copy(Optional<float> v, char* out, std::size_t n)
     else std::snprintf(out, n, "--°");
 }
 
+constexpr int kClockDivider = 392;
+constexpr int kAirDivider = 746;
+constexpr int kHeaderBaseline = 145;
+
+struct AirDisplay {
+    IconKind icon;
+    const char* text;
+    Severity level;
+};
+
+AirDisplay air_display(const AirQualitySnapshot& aq)
+{
+    if(aq.status.state == SourceState::Stale) return {IconKind::refresh, "Stale data", Severity::None};
+    if(aq.status.state == SourceState::Loading) return {IconKind::refresh, "Updating", Severity::None};
+    const AirDisplay missing{IconKind::refresh, "Unavailable", Severity::None};
+    if(aq.status.state != SourceState::Fresh || !aq.display_index.valid) return missing;
+    if(aq.scale == "US AQI") {
+        const int n = aq.display_index.value;
+        if(n < 0) return missing;
+        if(n <= 50) return {IconKind::air_clean, "Good", Severity::None};
+        if(n <= 100) return {IconKind::air_moderate, "Moderate", Severity::Caution};
+        if(n <= 150) return {IconKind::air_high, "Sensitive groups", Severity::Warning};
+        if(n <= 200) return {IconKind::air_high, "Unhealthy", Severity::Warning};
+        return {IconKind::air_very_high, n <= 300 ? "Very unhealthy" : "Hazardous", Severity::Danger};
+    }
+    if(!(aq.scale == "Canadian AQHI")) return missing;
+    switch(aq.category) {
+        case AqhiCategory::Low: return {IconKind::air_clean, "Clean air", Severity::None};
+        case AqhiCategory::Moderate: return {IconKind::air_moderate, "Moderate risk", Severity::Caution};
+        case AqhiCategory::High: return {IconKind::air_high, "High risk", Severity::Warning};
+        case AqhiCategory::VeryHigh: return {IconKind::air_very_high, "Very high risk", Severity::Danger};
+        default: return missing;
+    }
+}
+
+int baseline_y(const lv_font_t* font, int baseline = kHeaderBaseline)
+{
+    return baseline - font->line_height + font->base_line;
+}
+
+void make_home_air(WeatherUi* ui)
+{
+    const auto air = air_display(ui->dashboard.air_quality);
+    const auto color = air.icon == IconKind::refresh ? lv_color_hex(0x9DADB5) :
+        air.level == Severity::None ? c_secondary() : lv_color_hex(hazard_style(air.level).accent);
+    auto* heading = make_label(ui->root, "Air quality", &patio_semibold_26, c_primary(), 796, 12);
+    lv_obj_add_flag(heading, LV_OBJ_FLAG_CLICKABLE);
+    bind_action(ui, heading, ActionKind::HomeAirDetails);
+    constexpr int width = 260, size = 56;
+    auto* area = plain_object(ui->root);
+    lv_obj_set_pos(area, kAirDivider+1, 54);
+    lv_obj_set_size(area, width, 104);
+    bind_action(ui, area, ActionKind::HomeAirDetails);
+    auto* icon = create_icon(area, air.icon, size, color);
+    lv_obj_clear_flag(icon, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_pos(icon, (width-size)/2, 9);
+    make_label(area, air.text, &patio_bold_20, color, 0, baseline_y(&patio_bold_20)-54,
+               width, patio_bold_20.line_height, LV_TEXT_ALIGN_CENTER);
+}
+
 void make_home_header(WeatherUi* ui, const DaySummary& day)
 {
     auto* root = ui->root;
     const auto& w = ui->dashboard.weather;
-    ui->date_label = make_label(root, "", &patio_semibold_26, c_primary(), 34, 12);
-    ui->clock_label = make_label(root, "", &patio_font_display_112, c_primary(), 30, 58);
-    ui->ampm_label = make_label(root, "", &patio_bold_40, c_primary(), 330, 99);
+    ui->date_label = make_label(root, "", &patio_semibold_26, c_primary(), 32, 12);
+    ui->clock_label = make_label(root, "", &patio_font_display_112, c_primary(), 0, 0);
+    ui->ampm_label = make_label(root, "", &patio_bold_40, c_primary(), 0, 0);
     refresh_clock_labels(ui);
-    make_line(root, 421, 29, 2, 119, c_divider());
-    const bool valid = has_weather(ui);
-    char value[20], feels[48], high[32], low[32];
-    temperature_copy(valid ? w.current_temperature_c : Optional<float>{}, value, sizeof(value));
-    const lv_font_t* tf = &patio_font_display_112;
-    if(text_px(value, tf) > 196) tf = &patio_font_display_96;
-    if(text_px(value, tf) > 196) tf = &lv_font_montserrat_48;
-    const int tx = std::min(476, 628-text_px(value, tf));
-    make_label(root, value, tf, c_primary(), tx, 143 - tf->line_height + tf->base_line);
-    if(valid && w.current_apparent_c.valid)
-        std::snprintf(feels, sizeof(feels), "Feels like %ld°", std::lround(w.current_apparent_c.value));
-    else std::snprintf(feels, sizeof(feels), "%s", ui->day_rollover_pending ? "Updating today's weather" : "Feels like --°");
-    make_label(root, feels, &patio_semibold_26, c_secondary(), 644, 39);
-    temperature_copy(day.high_c, value, sizeof(value));
-    std::snprintf(high, sizeof(high), "High %s", value);
-    temperature_copy(day.low_c, value, sizeof(value));
-    std::snprintf(low, sizeof(low), "Low %s", value);
-    const auto* f = &patio_semibold_26;
-    int hx = 644;
-    make_label(root, high, f, c_secondary(), hx, 72);
-    hx += text_px(high,f) + 7;
-    make_label(root, "•", f, c_primary(), hx, 72);
-    make_label(root, low, f, c_secondary(), hx + text_px("•",f) + 7, 72);
+    for(int x : {kClockDivider, kAirDivider}) make_line(root, x, 14, 2, 146, c_divider());
 
-    const auto& aq = ui->dashboard.air_quality;
-    char badge[72] = "Air quality unavailable";
-    uint32_t bg = 0x29434F;
-    auto badge_ink = c_primary();
-    if((aq.status.state == SourceState::Fresh || aq.status.state == SourceState::Stale) && aq.display_index.valid) {
-        const int n = aq.display_index.value;
-        if(aq.scale == "US AQI") {
-            const char* category=n<=50?"Good":n<=100?"Moderate":n<=150?"Sensitive groups":
-                                 n<=200?"Unhealthy":n<=300?"Very unhealthy":"Hazardous";
-            std::snprintf(badge, sizeof(badge), "US AQI %d • %s%s", n, category, aq.status.state == SourceState::Stale ? " • Stale" : "");
-        } else {
-            char index[12];
-            if(aq.display_ten_plus) std::snprintf(index,sizeof(index),"10+");
-            else std::snprintf(index,sizeof(index),"%d",n);
-            std::snprintf(badge, sizeof(badge), "AQHI %s • %s%s", index, aqhi_category_text(aq.category),
-                          aq.status.state == SourceState::Stale ? " • Stale" : "");
-        }
-        const auto level=air_impact(aq);
-        bg=level==Severity::None ? 0x3B6482 : hazard_style(level).accent;
-        if (level!=Severity::None) badge_ink=lv_color_hex(0x102333);
-    }
-    auto* bf = text_px(badge,&patio_bold_20) <= 322 ? &patio_bold_20 : &lv_font_montserrat_16;
-    const int bw = std::max(186,text_px(badge,bf) + 26);
-    auto* pill = make_box(root, 644, 111, bw, 35, lv_color_hex(bg), 18);
-    make_label(pill, badge, bf, badge_ink, 0, (35-bf->line_height)/2, bw, bf->line_height, LV_TEXT_ALIGN_CENTER);
+    const bool valid = has_weather(ui);
+    make_label(root, "Feels like", &patio_semibold_26, c_primary(), 416, 12);
+    char value[20];
+    temperature_copy(valid ? w.current_apparent_c : Optional<float>{}, value, sizeof(value));
+    // Fit a signed two-digit temperature without intruding on the detail column.
+    constexpr int left = kClockDivider + 8;
+    const lv_font_t* tf = &patio_font_display_112;
+    if(text_px(value, tf) > 208) tf = &patio_font_display_96;
+    if(text_px(value, tf) > 216) tf = &lv_font_montserrat_48;
+    const int width = text_px(value, tf);
+    const int detail_x = std::max(600, left + width + 7);
+    make_label(root, value, tf, c_primary(), (left + detail_x - 7 - width)/2, baseline_y(tf));
+
+    auto row = [&](const char* title, Optional<float> temp, int baseline) {
+        temperature_copy(temp, value, sizeof(value));
+        const int end = kAirDivider - 12;
+        const int space = end - detail_x - text_px(title, &patio_bold_20) - 5;
+        const auto* font = text_px(value, &patio_bold_24) <= space ? &patio_bold_24 : &patio_bold_20;
+        make_label(root, title, &patio_bold_20, c_secondary(), detail_x, baseline_y(&patio_bold_20, baseline));
+        make_label(root, value, font, c_primary(), end-text_px(value,font), baseline_y(font, baseline));
+    };
+    row("Actual", valid ? w.current_temperature_c : Optional<float>{}, 82);
+    row("High", day.high_c, 113);
+    row("Low", day.low_c, kHeaderBaseline);
+    make_home_air(ui);
     auto* gear = make_button(root, 959, 3, 59, 56, c_bg_top(), 8);
     lv_obj_set_style_bg_opa(gear, LV_OPA_TRANSP, 0);
     make_label(gear, LV_SYMBOL_SETTINGS, &lv_font_montserrat_36, c_secondary(), 0, 5, 59, 46, LV_TEXT_ALIGN_CENTER);
     bind_action(ui, gear, ActionKind::HomeSettings);
     if(w.status.state == SourceState::Stale || (w.status.state==SourceState::Fresh && ui->dashboard.weather_update_delayed)) {
         const bool stale=w.status.state==SourceState::Stale;
-        auto* tag = make_box(root, 245, 15, 164, 23, lv_color_hex(stale?0x57411F:0x203B48), 7);
-        make_label(tag,stale?"STALE FORECAST":"UPDATE DELAYED",&patio_bold_14,stale?c_caution():c_secondary(),0,2,164,19,LV_TEXT_ALIGN_CENTER);
+        auto* tag = make_box(root, 234, 12, 151, 23, lv_color_hex(stale?0x57411F:0x203B48), 7);
+        make_label(tag,stale?"STALE FORECAST":"UPDATE DELAYED",&patio_bold_14,stale?c_caution():c_secondary(),0,2,151,19,LV_TEXT_ALIGN_CENTER);
     }
 }
 
@@ -692,29 +720,41 @@ struct ChartInk {
 void sun_caption(WeatherUi* ui, bool rise, int minute, ChartInk& ink, int top)
 {
     if(minute<0) return;
-    char clock[20], caption[56];
+    char clock[20];
     format_clock_minute(minute,ui->settings.clock_24_hour,clock,sizeof(clock),true);
-    std::snprintf(caption,sizeof(caption),"%s %s",rise ? "Sunrise" : "Sunset",clock);
-    const int cx=axis_x(minute), w=text_px(caption,&lv_font_montserrat_20)+39;
-    const int left=std::clamp(cx-18,24,1000-w);
-    const auto gold=lv_color_hex(0xE9B647);
-    int x=left,y=top+40;
-    if(!ink.free(x,y,w,26)) {
-        y=top;
-        // The upper row is reserved when the graph would reach it.
-        if(!ink.free(x,y,w,26)) x=std::clamp(cx-w-7,24,1000-w);
-        if(!ink.free(x,y,w,26)) x=rise ? 32 : 992-w;
+    const int cx=axis_x(minute), w=text_px(clock,&lv_font_montserrat_20)+39;
+    const int left=std::clamp(cx-17,24,1000-w);
+    const auto gold=lv_color_hex(rise ? 0xFFE45A : 0xFFAF37);
+    // Try the event's own hour first. Keep both the sun and the time
+    // clear of the sky summary, precipitation labels and other event.
+    int x=left, y=-1;
+    for(int offset=0; offset<kScreenWidth && y<0; offset+=8) {
+        for(int candidate : {left+offset, left-offset}) {
+            if(candidate<24 || candidate+w>1000) continue;
+            for(int row : {top+28, top, top+42}) {
+                if(row+26 <= ui->rail_y && ink.free(candidate,row-2,w,28)) {
+                    x=candidate;
+                    y=row;
+                    break;
+                }
+            }
+            if(y>=0) break;
+        }
     }
-    ink.reserve(x,y,w,26);
-    auto* icon=create_icon(ui->root,IconKind::horizon,34,gold);
+    if(y<0) return;
+    ink.reserve(x,y-2,w,28);
+    auto* icon=create_icon(ui->root,rise ? IconKind::sunrise : IconKind::sunset,34,gold);
     lv_obj_set_pos(icon,x,y-5);
-    make_label(ui->root,caption,&lv_font_montserrat_20,c_primary(),x+39,y);
+    make_label(ui->root,clock,&lv_font_montserrat_20,c_primary(),x+39,y);
     if(minute>=kTimelineStartMinute && minute<=kTimelineEndMinute) {
         const int sy=y+29, by=ui->rail_y;
-        if(x==left) {
+        if(x+17==cx) {
             int bottom=sy;
             while(bottom<by && ink.free(cx-1,bottom,2,1)) ++bottom;
-            if(bottom>sy) make_line(ui->root,cx-1,sy,2,bottom-sy,gold);
+            if(bottom>sy) {
+                make_line(ui->root,cx-1,sy,2,bottom-sy,gold);
+                ink.reserve(cx-1,sy,2,bottom-sy);
+            }
         }
         make_line(ui->root,cx-1,by-3,2,4,gold);
     }
@@ -841,7 +881,7 @@ void make_chart(WeatherUi* ui, const DaySummary& day, bool holiday)
 {
     auto* root=ui->root;
     const auto& d=ui->dashboard;
-    const int top=holiday?216:174;
+    const int top=holiday?216:188;
     auto& strip=ui->forecast_strip;
     build_forecast_strip(d.weather,has_weather(ui)&&d.clock_synchronized?d.local_now:CivilTime{},
                          d.now_utc,ui->settings.thresholds,ui->settings.uv_advice_enabled,strip);
@@ -1127,16 +1167,18 @@ void refresh_clock_labels(WeatherUi * ui)
     format_date(ui, date, sizeof(date));
     lv_label_set_text(ui->clock_label, clock);
     lv_label_set_text(ui->ampm_label, suffix);
-    const lv_font_t* cf=&patio_font_display_112;
+    const auto* cf=&patio_font_display_112;
     const lv_font_t* sf=std::strcmp(suffix,"SYNC")==0 ? &patio_bold_20 : &patio_bold_40;
-    constexpr int tracking=-2;
-    auto clock_width=[&](){return lv_txt_get_width(clock,std::strlen(clock),cf,tracking,LV_TEXT_FLAG_NONE);};
-    if(30+clock_width()+8+text_px(suffix,sf)>416) cf=&patio_font_display_96;
+    constexpr int tracking=1, gap=7;
+    const int width = lv_txt_get_width(clock,std::strlen(clock),cf,tracking,LV_TEXT_FLAG_NONE);
+    const int available = kClockDivider - 7 - width - gap;
+    if(available-text_px(suffix,sf) < 12) sf = &patio_semibold_26;
+    const int left = std::min(24, available-text_px(suffix,sf));
     lv_obj_set_style_text_font(ui->clock_label,cf,0);
     lv_obj_set_style_text_letter_space(ui->clock_label,tracking,0);
     lv_obj_set_style_text_font(ui->ampm_label,sf,0);
-    lv_obj_set_pos(ui->clock_label,30,143-cf->line_height+cf->base_line);
-    lv_obj_set_pos(ui->ampm_label,30+clock_width()+7,143-sf->line_height+sf->base_line);
+    lv_obj_set_pos(ui->clock_label,left,baseline_y(cf));
+    lv_obj_set_pos(ui->ampm_label,left+width+gap,baseline_y(sf));
     lv_label_set_text(ui->date_label, date);
 }
 
@@ -1219,7 +1261,7 @@ void render_home(WeatherUi * ui)
                                                   ui->dashboard.location.time_zone.c_str()) : DaySummary{};
     make_home_header(ui,day);
     const bool holiday=make_holiday(ui);
-    make_line(ui->root,20,holiday?207:166,984,2,c_divider());
+    make_line(ui->root,20,holiday?207:180,984,2,c_divider());
     make_chart(ui,day,holiday);
     make_advice_banner(ui);
     refresh_now_overlay(ui);
@@ -2249,6 +2291,44 @@ void render_forecast_details(WeatherUi* ui,std::size_t index) {
     }
 }
 
+void make_air_row(WeatherUi* ui, lv_obj_t* content, int y)
+{
+    const auto& aq = ui->dashboard.air_quality;
+    char aq_source[32], aq_fetched[32];
+    format_utc_timestamp(aq.status.source_time_utc,
+                         aq_source, sizeof(aq_source));
+    format_utc_timestamp(aq.status.fetched_time_utc,
+                         aq_fetched, sizeof(aq_fetched));
+    char aq_detail[320];
+    if(aq.scale == "US AQI") {
+        std::snprintf(aq_detail, sizeof(aq_detail), "US AQI / CAMS via Open-Meteo / model time %s / fetched %s / %.96s",
+                      aq_source, aq_fetched, aq.status.detail.c_str());
+    } else std::snprintf(aq_detail, sizeof(aq_detail), "%.96s / %s / %s / observed %s / fetched %s",
+                  aq.status.detail.c_str(),
+                  aq.scale.c_str(),
+                  aq.community.empty() ? "No source community" :
+                  aq.community.c_str(), aq_source, aq_fetched);
+    char title[64] = "Air quality";
+    if(aq.display_index.valid && (aq.status.state == SourceState::Fresh || aq.status.state == SourceState::Stale)) {
+        if(aq.scale == "US AQI") std::snprintf(title,sizeof(title),"US AQI %d",aq.display_index.value);
+        else if(aq.scale == "Canadian AQHI") std::snprintf(title,sizeof(title),"AQHI %d%s",
+            aq.display_ten_plus ? 10 : aq.display_index.value, aq.display_ten_plus ? "+" : "");
+    }
+    make_detail_row(ui, content, y, title,
+                    source_state_text(aq.status.state), aq_detail,
+                    aq.status.state == SourceState::Fresh ? c_mint() : c_caution());
+}
+
+void render_air_details(WeatherUi* ui)
+{
+    clear_screen(ui);
+    ui->screen = ScreenKind::AirDetails;
+    make_back_button(ui, ActionKind::BackHome);
+    make_label(ui->root, "Air quality", &lv_font_montserrat_40, c_primary(), 105, 11);
+    make_line(ui->root, 24, 79, 976, 1, c_divider());
+    make_air_row(ui, make_details_content(ui), 0);
+}
+
 void render_data_details(WeatherUi * ui)
 {
     clear_screen(ui);
@@ -2286,23 +2366,7 @@ void render_data_details(WeatherUi * ui)
     make_detail_row(ui, content, 0, "Weather", delayed?"Update delayed • retrying":source_state_text(ui->dashboard.weather.status.state),
                     weather_detail, delayed || ui->dashboard.weather.status.state != SourceState::Fresh ? c_caution() : c_mint());
 
-    char aq_source[32], aq_fetched[32];
-    format_utc_timestamp(ui->dashboard.air_quality.status.source_time_utc,
-                         aq_source, sizeof(aq_source));
-    format_utc_timestamp(ui->dashboard.air_quality.status.fetched_time_utc,
-                         aq_fetched, sizeof(aq_fetched));
-    char aq_detail[320];
-    if(ui->dashboard.air_quality.scale == "US AQI") {
-        std::snprintf(aq_detail, sizeof(aq_detail), "US AQI / CAMS via Open-Meteo / model time %s / fetched %s / %.96s",
-                      aq_source, aq_fetched, ui->dashboard.air_quality.status.detail.c_str());
-    } else std::snprintf(aq_detail, sizeof(aq_detail), "%.96s / %s / %s / observed %s / fetched %s",
-                  ui->dashboard.air_quality.status.detail.c_str(),
-                  ui->dashboard.air_quality.scale.c_str(),
-                  ui->dashboard.air_quality.community.empty() ? "No source community" :
-                  ui->dashboard.air_quality.community.c_str(), aq_source, aq_fetched);
-    make_detail_row(ui, content, 126, "Air quality",
-                    source_state_text(ui->dashboard.air_quality.status.state), aq_detail,
-                    ui->dashboard.air_quality.status.state == SourceState::Fresh ? c_mint() : c_caution());
+    make_air_row(ui, content, 126);
 
     char alerts_source[32], alerts_fetched[32];
     format_utc_timestamp(ui->dashboard.alerts.status.source_time_utc,
@@ -2364,6 +2428,9 @@ void action_event(lv_event_t * event)
     command.index = binding->index;
 
     switch(binding->kind) {
+        case ActionKind::HomeAirDetails:
+            render_air_details(ui);
+            break;
         case ActionKind::HomeSettings:
             command.kind = UiCommandKind::OpenSettings;
             emit(ui, command);
@@ -2821,6 +2888,7 @@ void update_dashboard(WeatherUi * ui, const DashboardModel & dashboard)
     ui->day_rollover_pending = false;
     if(ui->screen == ScreenKind::Home) render_home(ui);
     else if(ui->screen == ScreenKind::DataDetails) render_data_details(ui);
+    else if(ui->screen == ScreenKind::AirDetails) render_air_details(ui);
 }
 
 // No overlay allocation at bedtime. LVGL keeps a pressed gesture assigned to
@@ -3014,7 +3082,8 @@ void set_wifi_networks(WeatherUi * ui, UiListState state,
         !lv_obj_has_flag(ui->keyboard, LV_OBJ_FLAG_HIDDEN) ? lv_keyboard_get_textarea(ui->keyboard) : nullptr;
     const bool editing_ssid = active && active == ui->wifi_ssid_textarea;
     const bool editing_password = active && active == ui->wifi_password_textarea;
-    const auto mode = active ? lv_keyboard_get_mode(ui->keyboard) : LV_KEYBOARD_MODE_TEXT_LOWER;
+    const auto mode = active ? lv_keyboard_get_mode(ui->keyboard) :
+                               static_cast<lv_keyboard_mode_t>(LV_KEYBOARD_MODE_TEXT_LOWER);
     WifiSecurity selected_security = WifiSecurity::Open;
     Text<33> selected_ssid;
     if(ui->selected_network >= 0 && static_cast<std::size_t>(ui->selected_network) < ui->network_count) {

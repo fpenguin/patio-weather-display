@@ -2,7 +2,13 @@
 
 Compared the approved rainy-day mockup with the ESP32-S3 firmware’s LVGL 8 renderer at 1024 × 600, RGB565. The reference and simulator use sample readings. The production build has fixture mode disabled.
 
-[Rainy dashboard](screenshots/dashboard/rain.png) · [Snow, thunderstorm, high UV and calm weather](screenshots/dashboard/conditions.png) · [Mixed alerts](screenshots/dashboard/mixed-alerts.png) · [Overlapping alert details](screenshots/dashboard/mixed-alert-details.png)
+[Rainy dashboard](screenshots/dashboard/rain.png) · [Previous dashboard comparison (1.0.31)](screenshots/conditions-1.0.31.png) · [Mixed alerts](screenshots/dashboard/mixed-alerts.png) · [Overlapping alert details](screenshots/dashboard/mixed-alert-details.png)
+
+### 1.0.34 dashboard
+
+The [rain example](screenshots/dashboard/rain.png) shows 5° feels-like and 7° actual. The [air quality example](screenshots/dashboard/air-quality.png) shows a masked face for very high risk. The [sunny example](screenshots/dashboard/sunny-uv.png) checks clearance between the sky summary and the sunrise time.
+
+Native LVGL tests cover 12- and 24-hour clocks, wide negative temperatures, the four Canadian and six US categories, stale and unavailable readings, and opening the numerical details and returning home. All release screenshots use simulator fixtures.
 
 ### 1.0.31 hourly alert blocks
 

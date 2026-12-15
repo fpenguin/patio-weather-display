@@ -398,11 +398,32 @@ void draw_icon(lv_event_t * event)
         case IconKind::settings_sliders:
             draw_settings_sliders(painter);
             break;
-        case IconKind::horizon:
+        case IconKind::air_clean:
+        case IconKind::air_moderate:
+        case IconKind::air_high:
+        case IconKind::air_very_high:
+            painter.rounded_rect(20,20,980,980,500);
+            painter.filled_circle(345,405,53);
+            painter.filled_circle(655,405,53);
+            if(kind == IconKind::air_clean) painter.arc(500,465,285,40,140);
+            else if(kind == IconKind::air_moderate) painter.line(320,660,680,660);
+            else if(kind == IconKind::air_high) painter.arc(500,855,280,220,320);
+            else {
+                painter.line(88,500,270,610);
+                painter.line(912,500,730,610);
+                painter.rounded_rect(260,540,740,858,95);
+                painter.line(382,695,618,695);
+            }
+            break;
+        case IconKind::sunrise:
+        case IconKind::sunset:
             painter.arc(500,676,230,180,360);
             painter.line(30,680,970,680);
-            painter.line(500,260,500,120);
-            painter.line(261,344,170,230); painter.line(739,344,830,230);
+            if(kind == IconKind::sunrise) {
+                painter.line(500,260,500,120);
+                painter.line(261,344,170,230);
+                painter.line(739,344,830,230);
+            }
             break;
         case IconKind::sun:
             draw_sun(painter);

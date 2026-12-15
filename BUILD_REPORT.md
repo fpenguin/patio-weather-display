@@ -1,5 +1,13 @@
 # Build and test report
 
+## 1.0.34 public release — December 14, 2026
+
+All eight host suites passed, including 41 core cases. The native UI tests cover the feels-like and actual readings, wide times and negative temperatures, the air quality categories and details screen, unavailable and stale data, and clearance between the sunrise time and the sunny-day summary.
+
+The ESP-IDF 5.5.2 live-provider build passed checksum and SHA-256 validation. The 2,106,928-byte app leaves 58% of each OTA slot free. The largest of 324 measured project stack frames was 2,672 bytes, below the 4,096-byte limit.
+
+A USB framebuffer capture confirmed the revised dashboard on a Waveshare 7B running 1.0.34-dev. The application-only update preserved checksums for NVS, NVS keys, boot selection, bootloader and partition table. All six loadable segments of the separate release build match the tested image apart from the version, build timestamps and ELF fingerprint. The release image was not separately flashed. Public previews use the simulator.
+
 ## 1.0.33 public release — December 1, 2026
 
 All eight host suites passed. The UI tests sample the darkest and brightest phases of the four-second pulse, check the fixed outline, and verify the endpoint at Midnight. A framebuffer capture from a Waveshare 7B confirmed that the extra rail pixels were gone. The tester observed steady motion at the reduced redraw rate before the final fill colour adjustment.

@@ -206,8 +206,11 @@ int main() {
     check_rain_labels(4);
     // Compare the steady header when checking brightness restoration; the
     // timeline fill deliberately changes between frames now.
-    auto light = [] { unsigned long long l=0; for(unsigned i=0;i<1024*160;++i)
-        l+=lv_color_brightness(frame[i]); return l; };
+    auto light = [] {
+        unsigned long long l=0;
+        for(unsigned i=0;i<1024*160;++i) l+=lv_color_brightness(frame[i]);
+        return l;
+    };
     lv_refr_now(nullptr); auto reading=light(); assert(reading>0);
     patio::ui::present_display_shade(175, false);
     assert(light()>0 && light()<reading/2);
@@ -261,15 +264,66 @@ int main() {
     korean.air_quality.scale.assign("US AQI");
     korean.air_quality.display_index = patio::Optional<int>::some(146);
     patio::ui::update_dashboard(ui, korean);
-    assert(label(lv_scr_act(), "US AQI 146 • Sensitive groups"));
+    one_line("Sensitive groups");
+    tap(877,90);
+    assert(label(lv_scr_act(), "US AQI 146"));
     korean.air_quality.status.state = patio::SourceState::Stale;
     patio::ui::update_dashboard(ui, korean);
-    assert(label(lv_scr_act(), "US AQI 146 • Sensitive groups • Stale"));
+    assert(label(lv_scr_act(), "US AQI 146") && label(lv_scr_act(), "Stale"));
+    lv_obj_update_layout(lv_scr_act());
+    tap(52,38);
+    assert(patio::ui::is_dashboard(ui) && label(lv_scr_act(), "Stale data"));
+    assert(!label(lv_scr_act(), "Sensitive groups"));
+    korean.air_quality.status.state = patio::SourceState::Fresh;
+    for(auto test : {std::pair{50,"Good"}, {51,"Moderate"}, {101,"Sensitive groups"},
+                     {151,"Unhealthy"}, {201,"Very unhealthy"}, {301,"Hazardous"}}) {
+        korean.air_quality.display_index.value = test.first;
+        patio::ui::update_dashboard(ui,korean);
+        one_line(test.second);
+    }
+    auto canada = model;
+    using Category = patio::AqhiCategory;
+    for(auto test : {std::pair{Category::Low,"Clean air"}, {Category::Moderate,"Moderate risk"},
+                     {Category::High,"High risk"}, {Category::VeryHigh,"Very high risk"}}) {
+        canada.air_quality.category = test.first;
+        canada.air_quality.display_ten_plus = test.first == Category::VeryHigh;
+        patio::ui::update_dashboard(ui,canada);
+        auto* rating = one_line(test.second);
+        auto* icon = lv_obj_get_child(lv_obj_get_parent(rating),0);
+        assert(icon->coords.y1 == 63 && icon->coords.y2 < rating->coords.y1);
+        assert(lv_obj_get_style_text_color(icon,0).full == lv_obj_get_style_text_color(rating,0).full);
+    }
+    tap_object(one_line("Very high risk"));
+    assert(label(lv_scr_act(), "AQHI 10+"));
+    tap(52,38);
+    canada.air_quality.status.state = patio::SourceState::Unavailable;
+    patio::ui::update_dashboard(ui,canada);
+    one_line("Unavailable");
+    assert(!label(lv_scr_act(), "Very high risk"));
+    // The clock stays at full size on wide minutes and the apparent
+    // temperature cannot cover Actual, even with a two-digit negative.
+    auto wide = model;
+    wide.local_now.hour = 22;
+    wide.local_now.minute = 44;
+    wide.weather.current_apparent_c.value = -44;
+    wide.weather.current_temperature_c.value = -39;
+    patio::ui::update_dashboard(ui,wide);
+    assert(one_line("10:44")->coords.x1 >= 0 && one_line("PM")->coords.x2 < 392);
+    assert(one_line("-44°")->coords.x2 < one_line("Actual")->coords.x1);
+    assert(one_line("Actual")->coords.x2 < one_line("-39°")->coords.x1);
+    auto full_day = settings;
+    full_day.clock_24_hour = true;
+    patio::ui::update_settings(ui,full_day);
+    patio::ui::update_dashboard(ui,wide);
+    assert(one_line("22:44")->coords.x2 < 392 && !label(lv_scr_act(),"PM"));
+    one_line("07:11");
+    one_line("17:23");
+    patio::ui::update_settings(ui,settings);
     model.weather.current_temperature_c = patio::Optional<float>::some(-0.4F);
     model.weather.current_apparent_c = patio::Optional<float>::some(-0.4F);
     patio::ui::update_dashboard(ui, model);
     assert(label(lv_scr_act(), "0\xC2\xB0"));
-    assert(label(lv_scr_act(), "Feels like 0\xC2\xB0"));
+    assert(label(lv_scr_act(), "Feels like") && !label(lv_scr_act(), "-0°"));
     for(float amount : {1.2F, 99.9F, 1234.5F, 100000.0F}) {
         std::size_t visible = 0;
         for(std::size_t i = 0; i < model.weather.hour_count; ++i) {
@@ -350,8 +404,8 @@ int main() {
     ++tomorrow.day; tomorrow.hour = 0; tomorrow.minute = 0;
     patio::ui::minute_tick(ui, model.now_utc + 86400, tomorrow);
     assert(label(lv_scr_act(), "Updating today's forecast"));
-    assert(label(lv_scr_act(), "Updating today's weather"));
-    assert(!label(lv_scr_act(),"Sunrise 7:11 AM") && !label(lv_scr_act(),"High 14°"));
+    assert(label(lv_scr_act(), "--°"));
+    assert(!label(lv_scr_act(),"7:11 AM") && !label(lv_scr_act(),"14°"));
     auto design=patio::make_fixture(patio::FixtureId::MinimalRain);
     {
         auto with_badge = design;
@@ -368,9 +422,19 @@ int main() {
     patio::ui::update_dashboard(ui,design);
     auto* rain_subtitle = one_line("6.1mm of rain expected 11am-5pm. Strong wind 2-5pm.");
     check_rain_labels(7);
-    assert(label(lv_scr_act(),"High 9°") && label(lv_scr_act(),"Low 4°") &&
-           label(lv_scr_act(),"AQHI 3 • Low") && label(lv_scr_act(),"Sunrise 7:11 AM") &&
-           label(lv_scr_act(),"Sunset 5:23 PM") && label(lv_scr_act(),"Strong"));
+    auto* actual = one_line("Actual");
+    auto* clean = one_line("Clean air");
+    assert(lv_obj_get_style_text_font(actual,0) == lv_obj_get_style_text_font(clean,0));
+    assert(lv_obj_get_style_text_color(actual,0).full == lv_obj_get_style_text_color(clean,0).full);
+    assert(lv_obj_get_style_text_font(one_line("Feels like"),0) ==
+           lv_obj_get_style_text_font(one_line("SAT, NOV 14"),0));
+    assert(lv_obj_get_style_text_font(one_line("5°"),0) ==
+           lv_obj_get_style_text_font(one_line("10:42"),0));
+    assert(one_line("5°")->coords.x2 < actual->coords.x1 && actual->coords.x2 < one_line("7°")->coords.x1);
+    assert(one_line("7°")->coords.y1 < one_line("9°")->coords.y1 &&
+           one_line("9°")->coords.y1 < one_line("4°")->coords.y1);
+    assert(label(lv_scr_act(),"7:11 AM") && label(lv_scr_act(),"5:23 PM") && label(lv_scr_act(),"Strong"));
+    assert(!label(lv_scr_act(),"AQHI 3") && !label(lv_scr_act(),"Sunrise 7:11 AM"));
     assert(!label(lv_scr_act(),"Morning") && !label(lv_scr_act(),"Forecast at a glance"));
     assert(!label(lv_scr_act(),"WIND") && !label(lv_scr_act(),"RISK"));
     auto* windy=lv_obj_get_parent(label(lv_scr_act(),"Strong"));
@@ -403,6 +467,7 @@ int main() {
     lv_obj_update_layout(lv_scr_act());
     assert(!label(lv_scr_act(),"WIND") && !label(lv_scr_act(),"Today is"));
     assert(label(lv_scr_act(),"WARNING") && label(lv_scr_act(),"Wear a hat and sunscreen"));
+    assert(one_line("6:20 AM")->coords.y1 > one_line("Sunny")->coords.y2);
     auto* uv=one_line("UV 7");
     auto* band=lv_obj_get_parent(uv);
     assert(band->coords.x1==370 && band->coords.x2==515);

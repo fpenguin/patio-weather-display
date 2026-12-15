@@ -11,7 +11,12 @@ namespace ui {
 enum class IconKind : std::uint8_t {
     settings_sliders,
     sun,
-    horizon,
+    sunrise,
+    sunset,
+    air_clean,
+    air_moderate,
+    air_high,
+    air_very_high,
     partly_cloudy,
     cloud,
     moon,

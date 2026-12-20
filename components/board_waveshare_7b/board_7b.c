@@ -20,7 +20,8 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-#define BOARD_7B_LCD_PIXEL_CLOCK_HZ 30850000
+// Allow extra time to refill the RGB buffers during concurrent PSRAM access.
+#define BOARD_7B_LCD_PIXEL_CLOCK_HZ 28000000
 #define BOARD_7B_RGB_BOUNCE_BUFFER_PIXELS (BOARD_7B_LCD_H_RES * 10)
 
 static const char *TAG = "board_7b";
@@ -175,7 +176,8 @@ esp_err_t board_7b_init(esp_lcd_panel_handle_t *panel,
     *panel = NULL;
     *touch = NULL;
 
-    ESP_LOGI(TAG, "initializing 1024x600 RGB565 panel at 30.85 MHz");
+    ESP_LOGI(TAG, "initializing 1024x600 RGB565 panel at %d Hz on core %d",
+             BOARD_7B_LCD_PIXEL_CLOCK_HZ, (int)xPortGetCoreID());
     ESP_RETURN_ON_ERROR(create_rgb_panel(panel, rotation), TAG, "RGB panel init failed");
 
     i2c_master_bus_handle_t bus = NULL;

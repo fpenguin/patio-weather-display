@@ -2193,6 +2193,9 @@ void initialize_display() {
     ESP_ERROR_CHECK(board_7b_backlight(false));
 
     esp_lv_adapter_config_t adapter = ESP_LV_ADAPTER_DEFAULT_CONFIG();
+    // Keep rendering on the core that registered the RGB refill interrupt.
+    adapter.task_core_id = xPortGetCoreID();
+    ESP_LOGI(kTag, "Pinning LVGL to core %d", adapter.task_core_id);
     adapter.task_stack_size = 12 * 1024;
     adapter.stack_in_psram = true;
     ESP_ERROR_CHECK(esp_lv_adapter_init(&adapter));

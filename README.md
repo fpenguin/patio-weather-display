@@ -4,7 +4,7 @@ Dedicated native ESP-IDF/LVGL firmware for the **Waveshare ESP32-S3-Touch-LCD-7B
 
 The firmware is not a screenshot or browser shell. The dashboard, chart, icons, settings, keyboards, candidate lists, and warning banners are LVGL 8 objects drawn by the ESP32-S3.
 
-[Download firmware v1.0.34](https://github.com/fpenguin/patio-weather-display/releases/tag/v1.0.34) · [Release notes](RELEASE_NOTES.md) · [International QA](docs/international-qa.md)
+[Download firmware v1.0.35](https://github.com/fpenguin/patio-weather-display/releases/tag/v1.0.35) · [Release notes](RELEASE_NOTES.md) · [International QA](docs/international-qa.md)
 
 ![Rainy-day dashboard with hourly precipitation and a clothing recommendation](screenshots/dashboard/rain.png)
 
@@ -44,7 +44,9 @@ Target hardware:
 - Waveshare board I/O expander at I2C address `0x24`
 - CH343 USB-to-UART programming path
 
-The board support is derived from Waveshare's `examples/ESP-IDF/13_lvgl_v8_demo` at vendor commit `c652c902db607f7ffb376257393cfd7657aa6428` (Apache-2.0). It preserves the documented panel timing, RGB pin map, GT911 reset ordering, expander power/reset lines, RGB bounce-buffer strategy, and inverted expander-PWM backlight control. No invented GPIO PWM is used.
+The board support is derived from Waveshare's `examples/ESP-IDF/13_lvgl_v8_demo` at vendor commit `c652c902db607f7ffb376257393cfd7657aa6428` (Apache-2.0). It retains the RGB pin map, GT911 reset sequence, expander power and reset lines, and inverted PWM backlight control.
+
+Version 1.0.35 lowers the LCD pixel clock from 30.85 MHz to 28 MHz and runs LVGL on the core that initializes the RGB panel. This gives the driver more time to refill its two 10-row buffers and aims to reduce intermittent horizontal marks near the edge of the screen. The dashboard layout and pulsing time marker are unchanged.
 
 Pinned software:
 
@@ -463,7 +465,7 @@ After flashing, run this concrete device checklist:
 7. Confirm stale weather, stale AQHI, alert-feed failure with an active cached alert, AQHI 10+, and missing/null fields.
 8. Compare provider timestamps and chart intervals against the Data & about screen and the raw API response.
 
-See the [1.0.34 build report](BUILD_REPORT.md) for release tests and hardware coverage, [dashboard QA](design-qa.md) for the hourly alerts, holiday and warning screens, and the [wake troubleshooting guide](docs/proximity-setup.md#distinguishing-a-timeout-from-a-restart) for an intermittent black screen.
+See the [1.0.35 build report](BUILD_REPORT.md) for release tests and hardware coverage, [dashboard QA](design-qa.md) for the hourly alerts, holiday and warning screens, and the [wake troubleshooting guide](docs/proximity-setup.md#distinguishing-a-timeout-from-a-restart) for an intermittent black screen.
 
 ## Attribution and licenses
 

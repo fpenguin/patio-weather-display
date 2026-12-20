@@ -1,5 +1,15 @@
 # Build and test report
 
+## 1.0.35 public release — December 19, 2026
+
+This update lowers the LCD pixel clock to 28 MHz and pins LVGL to the core that initializes the RGB panel. The two 10-row buffers, dashboard layout and marker animation are unchanged.
+
+All eight host suites passed, including 41 core cases. The ESP-IDF 5.5.2 live-provider application is 2,107,024 bytes and leaves 58% of each OTA slot free. The largest of 324 measured project stack frames was 2,672 bytes, below the 4,096-byte limit. Both the image checksum and SHA-256 passed.
+
+On a Waveshare 7B running 1.0.35-dev, startup logs confirmed the 28 MHz configuration and core 0 for both panel initialization and LVGL. The application-only update preserved the settings and storage checksums. The dashboard looked clean during a short check at 180° rotation. A USB capture checks the rendered image before transfer to the panel. Longer physical observation is needed to determine whether the intermittent lines return.
+
+All six application segments match the tested development build except for the version, build timestamps and ELF fingerprint. The release image was not separately flashed.
+
 ## 1.0.34 public release — December 14, 2026
 
 All eight host suites passed, including 41 core cases. The native UI tests cover the feels-like and actual readings, wide times and negative temperatures, the air quality categories and details screen, unavailable and stale data, and clearance between the sunrise time and the sunny-day summary.
